@@ -1,0 +1,6 @@
+_base: base.yaml
+
+training:
+  n_envs: 32
+  total_timesteps: 50_000_000
+  checkpoint_freq: 5_000_000

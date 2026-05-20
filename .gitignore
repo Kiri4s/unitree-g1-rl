@@ -1,0 +1,23 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Training outputs (large, do not commit)
+checkpoints/
+logs/
+eval_output/
+notebooks/
+
+# MJCF model binaries (download separately)
+models/
+
+# Editor
+.idea/
+.vscode/

@@ -1,0 +1,15 @@
+_base: laptop_train.yaml
+
+# Start a fresh experiment: observation timing and reward semantics have changed.
+rewards:
+  w_alive: 2.0
+  w_torque: 0.00001          # balance before minimizing motor effort
+  w_termination: 10.0       # penalize falls, not successful time limits
+
+training:
+  learning_rate: 0.0001
+  n_epochs: 5
+  target_kl: 0.02
+  gamma: 0.999              # ~8-second discount horizon at 125 policy Hz
+  policy_kwargs:
+    log_std_init: -1.0      # smaller initial exploration around the default pose

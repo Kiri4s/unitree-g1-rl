@@ -1,0 +1,21 @@
+_base: base.yaml
+
+# Starting point for Ryzen 9 8940HX (16 cores / 32 threads), RTX 5070 Ti
+# Laptop 12 GB, and 23 GiB available to WSL. Measure FPS before tuning workers.
+training:
+  device: cuda
+  max_hours: null
+  n_envs: 16
+  torch_num_threads: 1       # learner CPU threads; policy updates run on CUDA
+  worker_num_threads: 1     # avoid a BLAS/OpenMP thread pool per simulator
+  total_timesteps: 50_000_000
+  checkpoint_freq: 1_048_576
+  log_interval: 1
+
+  # 16 * 1024 = 16,384 transitions per rollout, 16 minibatches per epoch.
+  n_steps: 1024
+  batch_size: 1024
+  n_epochs: 10
+  policy_kwargs:
+    net_arch: [512, 512]
+

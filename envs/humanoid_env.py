@@ -74,6 +74,7 @@ class G1StandingEnv(gym.Env):
         self._kd: float = env_cfg["kd"]
         self._episode_length: int = env_cfg["episode_length"]
         self._frame_skip: int = env_cfg["control_decimation"]
+        self.metadata = {**self.metadata, "render_fps": round(1 / self.dt)}
         self._height_thresh: float = env_cfg["termination"]["height_threshold"]
         self._tilt_thresh: float = float(
             np.deg2rad(env_cfg["termination"]["tilt_threshold_deg"])
@@ -97,6 +98,11 @@ class G1StandingEnv(gym.Env):
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    @property
+    def dt(self) -> float:
+        """Simulated seconds per policy action."""
+        return self.model.opt.timestep * self._frame_skip
 
     def _pelvis_R(self) -> np.ndarray:
         """3×3 rotation matrix mapping body frame → world frame."""
@@ -163,22 +169,38 @@ class G1StandingEnv(gym.Env):
         qdot = self.data.qvel[self._FREE_QVEL :]
         q_target = self._default_qpos[self._FREE_QPOS :] + action * self._action_scale
         tau = self._kp * (q_target - q) - self._kd * qdot
+        # Penalize the command the motors can actually apply, rather than an
+        # arbitrarily large PD request that MuJoCo would silently clip.
+        limited = self.model.actuator_ctrllimited.astype(bool)
+        tau[limited] = np.clip(
+            tau[limited],
+            self.model.actuator_ctrlrange[limited, 0],
+            self.model.actuator_ctrlrange[limited, 1],
+        )
 
         self.data.ctrl[:] = tau
         for _ in range(self._frame_skip):
             mujoco.mj_step(self.model, self.data)
 
-        obs = self._obs()
+        # The action-rate reward needs the previous action, but the observation
+        # returned for the next decision must contain the action just applied.
         reward = self._reward(action, tau)
         terminated = self._terminated()
+        if terminated:
+            reward -= self._rew_cfg.get("w_termination", 0.0)
         self._step_count += 1
         truncated = self._step_count >= self._episode_length
         self._last_action = action.copy()
+        obs = self._obs()
 
         if self.render_mode == "human":
             self.render()
 
-        return obs, reward, terminated, truncated, {"step": self._step_count, "x_pos": float(self.data.qpos[0])}
+        return obs, reward, terminated, truncated, {
+            "step": self._step_count,
+            "x_pos": float(self.data.qpos[0]),
+            "is_success": bool(truncated and not terminated),
+        }
 
     def reset(
         self,

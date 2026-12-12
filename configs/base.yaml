@@ -27,8 +27,11 @@ rewards:
   sigma_v: 0.5               # Gaussian spread for velocity reward
   w_action_rate: 0.01        # penalty weight for action change magnitude
   w_torque: 0.0001           # penalty weight for joint torque magnitude
+  w_termination: 0.0        # penalty for falling; enabled in laptop_standing
 
 training:
+  device: auto              # CLI --device takes precedence
+  max_hours: 8.5             # wall-clock limit; null disables the timer
   n_envs: 4
   total_timesteps: 5_000_000
   checkpoint_freq: 5_000_000
@@ -38,6 +41,7 @@ training:
 
   # PPO hyperparameters
   learning_rate: 3.0e-4
+  target_kl: null            # optional PPO early-stop threshold per update
   n_steps: 2048
   batch_size: 64
   n_epochs: 10
@@ -51,3 +55,8 @@ training:
   policy_kwargs:
     net_arch: [256, 256]
     activation_fn: tanh
+
+evaluation:
+  freq: 245_760              # total transitions across all workers; 0 disables
+  n_episodes: 10
+  seed: 10000               # fixed held-out reset sequence for comparisons

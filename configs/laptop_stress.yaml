@@ -1,0 +1,15 @@
+_base: laptop_train.yaml
+
+# Heavier hardware check: more CPU workers, a larger policy and GPU batches.
+# Compare throughput, RAM and GPU power with laptop_train before a long run.
+# These policy/batch changes also change learning behavior.
+training:
+  n_envs: 24
+  total_timesteps: 2_457_600 # 100 complete rollouts
+  checkpoint_freq: 491_520  # every 20 rollouts
+
+  # 24 * 1024 = 24,576 transitions, 6 minibatches per epoch.
+  batch_size: 4096
+  policy_kwargs:
+    net_arch: [1024, 1024]
+

@@ -1,7 +1,6 @@
 """Regression checks using a small MJCF fixture, without downloaded G1 assets."""
 
 import copy
-import json
 import os
 from pathlib import Path
 import tempfile
@@ -10,14 +9,12 @@ from unittest.mock import patch
 
 import numpy as np
 import torch
-import yaml
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from configs.loader import load_config
+from omegaconf import OmegaConf
 from envs.humanoid_env import G1StandingEnv
-from scripts.train import StandingEvalCallback, _make_env
-from scripts.evaluate import main as evaluate_main
+from locomotion.ppo import save_checkpoint, make_model
 
 
 MODEL = """<mujoco>
@@ -44,7 +41,8 @@ class TrainingTests(unittest.TestCase):
         model_path = self.root / "model.xml"
         model_path.write_text(MODEL)
         os.environ.setdefault("PROJECT_ROOT", str(Path(__file__).resolve().parents[1]))
-        self.config = load_config("configs/laptop_standing.yaml")
+        cfg = OmegaConf.to_container(OmegaConf.load("configs/train.yaml").env)
+        self.config = {"env": cfg["settings"], "rewards": cfg["rewards"]}
         self.config["env"]["model_path"] = str(model_path)
         self.config["env"]["episode_length"] = 4
         self.config["env"]["termination"] = {
@@ -104,111 +102,47 @@ class TrainingTests(unittest.TestCase):
                 self.assertAlmostEqual(reference_reward - reward, expected)
                 self.assertEqual(env.metadata["render_fps"], round(1 / env.dt))
 
-    def learner(self):
-        train_env = VecNormalize(
-            DummyVecEnv([_make_env(self.config, 42, 0)]), gamma=0.999,
-        )
-        eval_env = VecNormalize(
-            DummyVecEnv([_make_env(self.config, 10000, 0)]),
-            training=False, norm_reward=False, gamma=0.999,
-        )
-        self.addCleanup(train_env.close)
-        self.addCleanup(eval_env.close)
-        model = PPO(
-            "MlpPolicy", train_env, n_steps=4, batch_size=4, n_epochs=1,
-            policy_kwargs={"net_arch": [8]}, device="cpu", seed=42,
-        )
-        callback = StandingEvalCallback(
-            eval_env, self.root, seed=10000, eval_freq=4, n_eval_episodes=2, verbose=0,
-        )
-        return model, callback, train_env, eval_env
+    def test_full_checkpoint_preserves_optimizer_rng_and_continues_counters(self):
+        def vec():
+            result = VecNormalize(DummyVecEnv([lambda: self.env()]))
+            self.addCleanup(result.close)
+            return result
+        original = PPO("MlpPolicy", vec(), n_steps=4, batch_size=4, n_epochs=1,
+                       policy_kwargs={"net_arch": [8]}, seed=42, device="cpu")
+        original.learn(8)
+        directory = self.root / "checkpoint"
+        save_checkpoint(original, directory, [1, 2, 3])
+        expected = torch.rand(5)
+        with patch("mlflow.log_params"):
+            restored = make_model(vec(), "resume", str(directory), "cpu")
+        torch.testing.assert_close(torch.rand(5), expected, rtol=0, atol=0)
+        self.assertEqual(restored.num_timesteps, 8)
+        self.assertEqual(restored._n_updates, 2)
+        self.assertEqual(restored.validation_best, [1, 2, 3])
+        for key, state in original.policy.optimizer.state_dict()["state"].items():
+            for name, value in state.items():
+                torch.testing.assert_close(value, restored.policy.optimizer.state_dict()["state"][key][name])
+        obs = np.zeros((1, original.observation_space.shape[0]), dtype=np.float32)
+        np.testing.assert_array_equal(original.predict(obs, deterministic=True)[0],
+                                      restored.predict(obs, deterministic=True)[0])
+        count = restored.get_vec_normalize_env().obs_rms.count
+        self.assertEqual(count, original.get_vec_normalize_env().obs_rms.count)
+        restored.learn(4, reset_num_timesteps=False)
+        self.assertEqual(restored.num_timesteps, 12)
+        self.assertEqual(restored._n_updates, 3)
 
-    def test_evaluation_and_normalization_checkpoint_roundtrip(self):
-        model, callback, train_env, eval_env = self.learner()
-        model.learn(8, callback=callback)
-        self.assertFalse(eval_env.training)
-        self.assertFalse(eval_env.norm_reward)
-        np.testing.assert_array_equal(train_env.obs_rms.mean, eval_env.obs_rms.mean)
-        self.assertEqual(callback.evaluations_successes, [[True, True], [True, True]])
-        self.assertGreater(len(model.ep_info_buffer), 0)
-        self.assertTrue(all("l" in ep and "r" in ep for ep in model.ep_info_buffer))
-        metrics = json.loads((self.root / "best_metrics.json").read_text())
-        self.assertEqual(metrics["success_rate"], 1.0)
-        self.assertEqual(metrics["mean_length"], 4)
-        loaded = VecNormalize.load(
-            str(self.root / "best_model_vecnorm.pkl"),
-            DummyVecEnv([_make_env(self.config, 10000, 0)]),
-        )
-        self.addCleanup(loaded.close)
-        self.assertEqual(loaded.gamma, 0.999)
-        self.assertEqual(loaded.obs_rms.count, metrics["timesteps"] + 1 + 1e-4)
-        restored = PPO.load(str(self.root / "best_model.zip"), env=loaded, device="cpu")
-        action, _ = restored.predict(loaded.reset(), deterministic=True)
-        self.assertTrue(np.isfinite(action).all())
-
-    def test_checkpoint_ranks_survival_ahead_of_reward(self):
-        model, callback, *_ = self.learner()
-        results = iter([(100.0, 2), (200.0, 1), (50.0, 3)])
-
-        def evaluate(*args, **kwargs):
-            reward, length = next(results)
-            for _ in range(2):
-                kwargs["callback"]({"done": True, "info": {"is_success": False}}, {})
-            return [reward, reward], [length, length]
-
-        with patch("stable_baselines3.common.callbacks.evaluate_policy", side_effect=evaluate):
-            model.learn(12, callback=callback)
-        metrics = json.loads((self.root / "best_metrics.json").read_text())
-        self.assertEqual(metrics["mean_length"], 3)
-        self.assertEqual(metrics["mean_reward"], 50)
-        self.assertEqual(metrics["timesteps"], 12)
-
-    def test_checkpoint_prefers_completed_episodes(self):
-        model, callback, *_ = self.learner()
-        results = iter([
-            ([1.0, 1.0], [4, 1], [True, False]),
-            ([100.0, 100.0], [3, 3], [False, False]),
-        ])
-
-        def evaluate(*args, **kwargs):
-            rewards, lengths, successes = next(results)
-            for success in successes:
-                kwargs["callback"]({"done": True, "info": {"is_success": success}}, {})
-            return rewards, lengths
-
-        with patch("stable_baselines3.common.callbacks.evaluate_policy", side_effect=evaluate):
-            model.learn(8, callback=callback)
-        metrics = json.loads((self.root / "best_metrics.json").read_text())
-        self.assertEqual(metrics["success_rate"], 0.5)
-        self.assertEqual(metrics["mean_length"], 2.5)
-        self.assertEqual(metrics["timesteps"], 4)
-
-    def test_evaluation_cli_seed_survives_loading_policy(self):
-        model, _, train_env, _ = self.learner()
-        model.save(str(self.root / "policy"))
-        train_env.save(str(self.root / "policy_vecnorm.pkl"))
-        config_path = self.root / "config.yaml"
-        config_path.write_text(yaml.safe_dump(self.config))
-        reset_seeds = []
-        original_reset = G1StandingEnv.reset
-
-        def reset(env, *, seed=None, options=None):
-            reset_seeds.append(seed)
-            return original_reset(env, seed=seed, options=options)
-
-        argv = [
-            "evaluate.py", "--model", str(self.root / "policy.zip"),
-            "--config", str(config_path), "--n_episodes", "2", "--seed", "20000",
-            "--no-video", "--output_dir", str(self.root / "output"),
-        ]
-        with patch("sys.argv", argv), patch.object(G1StandingEnv, "reset", reset):
-            evaluate_main()
-        self.assertEqual(reset_seeds[0], 20000)
-        # One explicit initial reset, then one automatic reset per episode.
-        self.assertEqual(len(reset_seeds), 3)
-        metrics = json.loads((self.root / "output/metrics.json").read_text())
-        self.assertEqual(metrics["seed"], 20000)
-        self.assertEqual(metrics["success_rate"], 1.0)
+    def test_evaluation_keeps_normalizer_frozen_and_reports_valid_horizon(self):
+        from locomotion.evaluation import evaluate
+        env = VecNormalize(DummyVecEnv([lambda: self.env()]), training=False, norm_reward=False)
+        self.addCleanup(env.close)
+        model = PPO("MlpPolicy", env, n_steps=4, batch_size=4, n_epochs=1,
+                    policy_kwargs={"net_arch": [8]}, seed=42, device="cpu")
+        before = env.obs_rms.count
+        metrics, rows, _, durations = evaluate(model, env, 2, 20000)
+        self.assertEqual(env.obs_rms.count, before)
+        self.assertEqual(metrics['survival_rate'], 1.0)
+        self.assertEqual(len(rows), 8)
+        self.assertEqual(durations, [4 * env.get_attr('dt')[0]] * 2)
 
 
 if __name__ == "__main__":

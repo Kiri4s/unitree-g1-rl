@@ -1,0 +1,63 @@
+seed: 20000
+device: cpu
+threads: 1
+headless: true
+render: null
+num_envs: 1
+checkpoint: null
+mode: inference
+output_root: outputs/inference
+env:
+  _target_: locomotion.g1.make_env
+  model_path: models/g1/scene.xml
+  num_envs: ${num_envs}
+  seed: ${seed}
+  render_mode: ${render}
+  gamma: 0.99
+  norm_obs: true
+  norm_reward: true
+  clip_obs: 10.0
+  settings:
+    action_scale: 0.5
+    kp: 100.0
+    kd: 5.0
+    episode_length: 1000
+    control_decimation: 4
+    termination:
+      height_threshold: 0.5
+      tilt_threshold_deg: 60.0
+    reset_noise:
+      qpos: 0.02
+      qvel: 0.05
+  rewards:
+    w_alive: 1.0
+    w_height: 2.0
+    h_target: 0.78
+    sigma_h: 0.1
+    w_upright: 1.0
+    w_vel: 0.5
+    v_target: 0.0
+    sigma_v: 0.5
+    w_action_rate: 0.01
+    w_torque: 0.0001
+    w_termination: 0.0
+model:
+  _target_: locomotion.ppo.load_policy
+  checkpoint: ${checkpoint}
+  device: ${device}
+logging:
+  tracking_uri: sqlite:///mlruns/mlflow.db
+  artifacts: mlartifacts
+  experiment: stage1-g1
+  run_name: ${mode}
+evaluator:
+  _target_: locomotion.evaluation.Evaluator
+  episodes: 3
+  seed: ${seed}
+  warmup: 20
+  video: false
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: outputs/hydra/${now:%Y%m%d_%H%M%S_%f}

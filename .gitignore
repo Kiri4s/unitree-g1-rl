@@ -14,6 +14,7 @@ checkpoints/
 logs/
 eval_output/
 notebooks/
+configs/example.yaml
 
 # MJCF model binaries (download separately)
 models/
@@ -21,3 +22,13 @@ models/
 # Editor
 .idea/
 .vscode/
+AGENTS.md
+tasks
+reports
+
+# Hydra, MLflow and official third party source checkout
+outputs/
+mlruns/
+mlartifacts/
+external/
+deprecated

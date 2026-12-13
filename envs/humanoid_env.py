@@ -139,14 +139,13 @@ class G1StandingEnv(gym.Env):
         action_rate = float(np.sum((action - self._last_action) ** 2))
         torque_pen = float(np.sum(tau ** 2))
 
-        return (
-            c["w_alive"]
-            + c["w_height"] * height_r
-            + c["w_upright"] * upright
-            + c["w_vel"] * vel_r
-            - c["w_action_rate"] * action_rate
-            - c["w_torque"] * torque_pen
-        )
+        self._reward_components = {
+            'alive': c['w_alive'], 'height': c['w_height'] * height_r,
+            'upright': c['w_upright'] * upright, 'velocity': c['w_vel'] * vel_r,
+            'action_rate': -c['w_action_rate'] * action_rate,
+            'torque': -c['w_torque'] * torque_pen,
+        }
+        return float(sum(self._reward_components.values()))
 
     def _terminated(self) -> bool:
         h = float(self.data.xpos[self._pelvis_id, 2])
@@ -186,6 +185,7 @@ class G1StandingEnv(gym.Env):
         # returned for the next decision must contain the action just applied.
         reward = self._reward(action, tau)
         terminated = self._terminated()
+        self._reward_components['termination'] = -self._rew_cfg.get('w_termination', 0.0) if terminated else 0.0
         if terminated:
             reward -= self._rew_cfg.get("w_termination", 0.0)
         self._step_count += 1
@@ -200,6 +200,10 @@ class G1StandingEnv(gym.Env):
             "step": self._step_count,
             "x_pos": float(self.data.qpos[0]),
             "is_success": bool(truncated and not terminated),
+            "fell": bool(terminated),
+            "reward_components": self._reward_components.copy(),
+            "applied_action": action.copy(),
+            "world_velocity": np.array([*self.data.qvel[:2], (self._pelvis_R() @ self.data.qvel[3:6])[2]]),
         }
 
     def reset(
@@ -227,6 +231,7 @@ class G1StandingEnv(gym.Env):
 
     def render(self) -> Optional[np.ndarray]:
         if self.render_mode == "human":
+            import mujoco.viewer
             if self._viewer is None:
                 self._viewer = mujoco.viewer.launch_passive(self.model, self.data)
             self._viewer.sync()

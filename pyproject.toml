@@ -1,26 +1,29 @@
 [project]
 name = "unitree"
 version = "0.1.0"
-description = "Add your description here"
+description = "Hydra and MLflow locomotion experiments with MuJoCo-Warp/mjlab G1 and SB3 PPO"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 dependencies = [
     "gymnasium>=1.3.0",
+    "hydra-core==1.3.2",
     "imageio>=2.37.3",
     "imageio-ffmpeg>=0.6.0",
     "matplotlib>=3.10.9",
-    "mujoco>=3.8.1",
-    "mujoco-python-viewer>=0.1.4",
+    "mjlab",
+    "mlflow==3.10.1",
+    "mujoco==3.11.0",
+    "mujoco-warp==3.11.0",
     "numpy>=2.4.5",
     "pyyaml>=6.0.3",
-    "rich>=15.0.0",
+    "rsl-rl-lib==5.4.2",
     "stable-baselines3>=2.9.0a1",
-    "tensorboard>=2.20.0",
-    "torch>=2.12.0",
-    "torchaudio>=2.11.0",
-    "torchvision>=0.27.0",
-    "tqdm>=4.67.3",
+    "torch==2.14.1",
+    "warp-lang==1.14.0",
 ]
 
 [tool.uv]
-prerelease = "if-necessary-or-explicit"
+prerelease = "if-necessary"
+
+[tool.uv.sources]
+mjlab = { git = "https://github.com/mujocolab/mjlab.git", rev = "0fb8a681136be94ffc636a3dd423cabb97d91f10" }

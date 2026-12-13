@@ -1,0 +1,101 @@
+seed: 42
+device: cuda:0
+threads: 1
+headless: true
+checkpoint: null
+mode: fresh
+output_root: outputs/g1_mjlab_train
+env:
+  _target_: locomotion.mjlab_g1.make_env
+  task: Mjlab-Velocity-Flat-Unitree-G1
+  num_envs: 64
+  seed: ${seed}
+  device: ${device}
+  play: false
+  auto_reset: true
+  episode_length_s: 20.0
+  physics_dt: 0.005
+  decimation: 4
+  contract_source: null
+  render: false
+  domain_randomization: native
+  camera_width: 640
+  camera_height: 480
+model:
+  _target_: locomotion.mjlab_g1.make_model
+  mode: ${mode}
+  checkpoint: ${checkpoint}
+  device: ${device}
+  agent:
+    seed: ${seed}
+    check_for_nan: true
+    num_steps_per_env: 24
+    obs_groups:
+      actor:
+      - actor
+      critic:
+      - critic
+    actor:
+      hidden_dims:
+      - 512
+      - 256
+      - 128
+      activation: elu
+      obs_normalization: true
+      cnn_cfg: null
+      distribution_cfg:
+        class_name: GaussianDistribution
+        init_std: 1.0
+        std_type: scalar
+      rnn_type: null
+      rnn_hidden_dim: 256
+      rnn_num_layers: 1
+      class_name: MLPModel
+    critic:
+      hidden_dims:
+      - 512
+      - 256
+      - 128
+      activation: elu
+      obs_normalization: true
+      cnn_cfg: null
+      distribution_cfg: null
+      rnn_type: null
+      rnn_hidden_dim: 256
+      rnn_num_layers: 1
+      class_name: MLPModel
+    algorithm:
+      num_learning_epochs: 5
+      num_mini_batches: 4
+      learning_rate: 0.001
+      schedule: adaptive
+      gamma: 0.99
+      lam: 0.95
+      entropy_coef: 0.01
+      desired_kl: 0.01
+      max_grad_norm: 1.0
+      value_loss_coef: 1.0
+      use_clipped_value_loss: true
+      clip_param: 0.2
+      normalize_advantage_per_mini_batch: false
+      optimizer: adam
+      share_cnn_encoders: false
+      class_name: PPO
+    logger: null
+    save_interval: 1
+    upload_model: false
+logging:
+  tracking_uri: sqlite:///mlruns/mlflow.db
+  artifacts: mlartifacts
+  experiment: g1-mjlab-velocity
+  run_name: ${mode}
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: outputs/hydra/${now:%Y%m%d_%H%M%S_%f}
+trainer:
+  _target_: locomotion.mjlab_g1.Trainer
+  iterations: 30000
+  checkpoint_interval: 100
+  log_interval: 1

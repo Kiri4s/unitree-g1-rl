@@ -41,7 +41,7 @@ class TrainingTests(unittest.TestCase):
         model_path = self.root / "model.xml"
         model_path.write_text(MODEL)
         os.environ.setdefault("PROJECT_ROOT", str(Path(__file__).resolve().parents[1]))
-        cfg = OmegaConf.to_container(OmegaConf.load("configs/train.yaml").env)
+        cfg = OmegaConf.to_container(OmegaConf.load("configs/legacy_sb3_train.yaml").env)
         self.config = {"env": cfg["settings"], "rewards": cfg["rewards"]}
         self.config["env"]["model_path"] = str(model_path)
         self.config["env"]["episode_length"] = 4

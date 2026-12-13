@@ -11,6 +11,7 @@ dependencies = [
     "imageio-ffmpeg>=0.6.0",
     "matplotlib>=3.10.9",
     "mjlab",
+    "mjviser<0.0.17",
     "mlflow==3.10.1",
     "mujoco==3.11.0",
     "mujoco-warp==3.11.0",

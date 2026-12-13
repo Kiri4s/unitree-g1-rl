@@ -3,10 +3,10 @@ revision = 5
 requires-python = ">=3.11, <3.14"
 resolution-markers = [
     "python_full_version >= '3.13' and sys_platform != 'darwin'",
-    "python_full_version == '3.12.*' and sys_platform != 'darwin'",
-    "python_full_version < '3.12' and sys_platform != 'darwin'",
     "python_full_version >= '3.13' and sys_platform == 'darwin'",
+    "python_full_version == '3.12.*' and sys_platform != 'darwin'",
     "python_full_version == '3.12.*' and sys_platform == 'darwin'",
+    "python_full_version < '3.12' and sys_platform != 'darwin'",
     "python_full_version < '3.12' and sys_platform == 'darwin'",
 ]
 
@@ -550,8 +550,8 @@ version = "3.0.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.13' and sys_platform != 'darwin'",
-    "python_full_version == '3.12.*' and sys_platform != 'darwin'",
     "python_full_version >= '3.13' and sys_platform == 'darwin'",
+    "python_full_version == '3.12.*' and sys_platform != 'darwin'",
     "python_full_version == '3.12.*' and sys_platform == 'darwin'",
 ]
 dependencies = [
@@ -1384,23 +1384,24 @@ dependencies = [
     { name = "tyro" },
     { name = "viser" },
     { name = "wandb" },
-    { name = "warp-lang" },
+    { name = "warp-lang", version = "1.14.0", source = { registry = "https://pypi.nvidia.com/" }, marker = "sys_platform != 'darwin'" },
+    { name = "warp-lang", version = "1.14.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'darwin'" },
 ]
 
 [[package]]
 name = "mjviser"
-version = "0.0.17"
+version = "0.0.16"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "mujoco-core" },
+    { name = "mujoco" },
     { name = "numpy" },
     { name = "pillow" },
     { name = "trimesh" },
     { name = "viser" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/be/cf/bc4c7a36e1ffb58925b2fa30cb10a9b0d40ac227a4dbcaa1d6d683d305a9/mjviser-0.0.17.tar.gz", hash = "sha256:717530280d40eb73fb70792dcec1890176b922b9f7ed3d73a825d89fb3ace78f", size = 38292, upload-time = "2026-11-11T19:11:42.769Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5d/39/46ce93815f3322feb3c096f25a54f0d4112dd708c2708dfcfeef1754001f/mjviser-0.0.16.tar.gz", hash = "sha256:fe8042eb1e97edbb310ac46e72e61d986b4dbe92048ef3c7a4598d2efe60ca53", size = 38277, upload-time = "2026-10-31T23:45:51.086Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c8/a9/282be843589b71e72ce1a34c6eec8e8db411b3d526e9e721b45a0657baa5/mjviser-0.0.17-py3-none-any.whl", hash = "sha256:b9aa372e8b6721d46a16ca28c0661fdc2182d353df127e70a8d6178eef5ba4aa", size = 41238, upload-time = "2026-11-11T19:11:41.717Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/17/cdbdfc6cf84867286f8a845f2e283e6c45c4a27260be20679dc8a2e12f8c/mjviser-0.0.16-py3-none-any.whl", hash = "sha256:f50ea07ec4f35749eb9fd0470e921bc5ce6b8ae449926888c35fe8800ef3c8a0", size = 41234, upload-time = "2026-10-31T23:45:50.089Z" },
 ]
 
 [[package]]
@@ -1585,29 +1586,6 @@ wheels = [
 ]
 
 [[package]]
-name = "mujoco-core"
-version = "4.1.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/80/5e/b3eb11ce0b83990a817c250dbbb23ae52d52f29ae11ccb9bfe4e640c2f87/mujoco_core-4.1.0.tar.gz", hash = "sha256:5be81b551dbc497ef570cdf59595838a34ed4ab475544ac9578017fe49023f7c", size = 1916919, upload-time = "2026-12-01T16:32:01.986Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/9b/01/f86ebec9855a70741544962bf319f3ff3e1d47c4a2b0083c12950034d759/mujoco_core-4.1.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:aa6cc91dc1d3502e13de3effb660e4ae1f3eac3ffe1159bdc960e36796c9e841", size = 10176409, upload-time = "2026-12-01T16:30:55.394Z" },
-    { url = "https://files.pythonhosted.org/packages/67/fb/154c519c057716ac696274a8d21e062ecd0411a92cbb463e9baa92eb1579/mujoco_core-4.1.0-cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:b539e78c1dbfa8ecbface9c744f064b37671668af89c99b1446ace95bab564f5", size = 8986582, upload-time = "2026-12-01T16:30:58.002Z" },
-    { url = "https://files.pythonhosted.org/packages/15/3c/00c2ec0bdf2d19e408784d8afa044d05e3c3e5250e379d47ec60e829077a/mujoco_core-4.1.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:bd020e033ab0679caff92e2776a906ef27b5f0bf729377a56089a7548aef7710", size = 9633896, upload-time = "2026-12-01T16:31:00.122Z" },
-    { url = "https://files.pythonhosted.org/packages/d6/6f/b2efe0cae887316016ee1cfb3bd9877293ebf4466a78f5873a47ac47350f/mujoco_core-4.1.0-cp311-cp311-win_amd64.whl", hash = "sha256:e78d07067f885b01868f88b589d643bb8759b612231bf683c7cf89346d599880", size = 8162193, upload-time = "2026-12-01T16:31:02.23Z" },
-    { url = "https://files.pythonhosted.org/packages/f0/1d/636eafcd254df09a02a307ce4ecc09640154361b860ce086d78052577a2a/mujoco_core-4.1.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:485d4b76c5e04a2a827d082ff1b76f82a719f6e5ee0f30dcacbe0260541ff0ef", size = 10201253, upload-time = "2026-12-01T16:31:03.898Z" },
-    { url = "https://files.pythonhosted.org/packages/f6/5e/09af73eaf08a21fc9e0409bd144acc41c9fd826fd7b0472fe175c750217f/mujoco_core-4.1.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:d8ed2e5a5a5ac7a57d9b9ee0c60f57759c85e37604106653ee7d9fb016f272fb", size = 9027179, upload-time = "2026-12-01T16:31:06.366Z" },
-    { url = "https://files.pythonhosted.org/packages/b8/e1/b90937bb2347e1badf51b57b586db6d1b73000146f37d9f7d4747b9958f8/mujoco_core-4.1.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:9c35d8549a606c173328d1a50b0c2fa470e27f6ed0e57dadc2e1f1db1ff674dc", size = 9748493, upload-time = "2026-12-01T16:31:09.217Z" },
-    { url = "https://files.pythonhosted.org/packages/6b/d9/75146dae2a66cd22d9addc1293ea1d21d3e38162a5f6dc75e277177640bf/mujoco_core-4.1.0-cp312-cp312-win_amd64.whl", hash = "sha256:771e7aa6f7dccd1c4a96ecac4fe8176345087a842c2547a7f995d375019f0a3e", size = 8268361, upload-time = "2026-12-01T16:31:11.75Z" },
-    { url = "https://files.pythonhosted.org/packages/b9/85/c59e12324f69f5949c5781a2c3b17a0e4a2883f702f058e0b7f376219170/mujoco_core-4.1.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:085b790f38081a12cea7c3dfede8c2129d4048288c227463e55387b157646279", size = 10201350, upload-time = "2026-12-01T16:31:14.163Z" },
-    { url = "https://files.pythonhosted.org/packages/66/cd/54fb41e59700a809618062178391d79ab5b0dace167b355a177ae9ef197b/mujoco_core-4.1.0-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:880eaaa60cd3eca1316f66bf750350cdd264ebc6a9f156fd97a3b38172c0f021", size = 9026855, upload-time = "2026-12-01T16:31:17.499Z" },
-    { url = "https://files.pythonhosted.org/packages/25/e9/5d79ae9a000fe43721228dfaf9e6099a3110ab056bb87031a860948b0bde/mujoco_core-4.1.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:30daedac2e9f54f2b8cd24228ed831ebea1802d83bae776b5f471c4f09fbf910", size = 9748983, upload-time = "2026-12-01T16:31:20.662Z" },
-    { url = "https://files.pythonhosted.org/packages/4e/99/d831aafea70dd5d2e72d9f92375eddcc79d0968e7c6d404b84c2b24be904/mujoco_core-4.1.0-cp313-cp313-win_amd64.whl", hash = "sha256:7c97d779e9212aa28d931ee10e91b266dc47ca611b85cd8734d0476aa090fcd0", size = 8268891, upload-time = "2026-12-01T16:31:23.246Z" },
-]
-
-[[package]]
 name = "mujoco-warp"
 version = "3.11.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1616,7 +1594,8 @@ dependencies = [
     { name = "etils", extra = ["epath"] },
     { name = "mujoco" },
     { name = "numpy" },
-    { name = "warp-lang" },
+    { name = "warp-lang", version = "1.14.0", source = { registry = "https://pypi.nvidia.com/" }, marker = "sys_platform != 'darwin'" },
+    { name = "warp-lang", version = "1.14.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'darwin'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/2c/02/da883029b3661619651d0e2469ec17df92dd64ca5de25119886d516ee1de/mujoco_warp-3.11.0.tar.gz", hash = "sha256:e9e521a3809b95baa98c44bd4fcaccb035b5c700e2616efc52ebc33d29ae2eef", size = 2075418, upload-time = "2026-07-28T01:21:41.987Z" }
 wheels = [
@@ -2598,8 +2577,8 @@ version = "1.10.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.13' and sys_platform != 'darwin'",
-    "python_full_version == '3.12.*' and sys_platform != 'darwin'",
     "python_full_version >= '3.13' and sys_platform == 'darwin'",
+    "python_full_version == '3.12.*' and sys_platform != 'darwin'",
     "python_full_version == '3.12.*' and sys_platform == 'darwin'",
 ]
 dependencies = [
@@ -2686,8 +2665,8 @@ version = "1.18.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.13' and sys_platform != 'darwin'",
-    "python_full_version == '3.12.*' and sys_platform != 'darwin'",
     "python_full_version >= '3.13' and sys_platform == 'darwin'",
+    "python_full_version == '3.12.*' and sys_platform != 'darwin'",
     "python_full_version == '3.12.*' and sys_platform == 'darwin'",
 ]
 dependencies = [
@@ -3108,6 +3087,7 @@ dependencies = [
     { name = "imageio-ffmpeg" },
     { name = "matplotlib" },
     { name = "mjlab" },
+    { name = "mjviser" },
     { name = "mlflow" },
     { name = "mujoco" },
     { name = "mujoco-warp" },
@@ -3116,7 +3096,8 @@ dependencies = [
     { name = "rsl-rl-lib" },
     { name = "stable-baselines3" },
     { name = "torch" },
-    { name = "warp-lang" },
+    { name = "warp-lang", version = "1.14.0", source = { registry = "https://pypi.nvidia.com/" }, marker = "sys_platform != 'darwin'" },
+    { name = "warp-lang", version = "1.14.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'darwin'" },
 ]
 
 [package.metadata]
@@ -3127,6 +3108,7 @@ requires-dist = [
     { name = "imageio-ffmpeg", specifier = ">=0.6.0" },
     { name = "matplotlib", specifier = ">=3.10.9" },
     { name = "mjlab", git = "https://github.com/mujocolab/mjlab.git?rev=0fb8a681136be94ffc636a3dd423cabb97d91f10" },
+    { name = "mjviser", specifier = "<0.0.17" },
     { name = "mlflow", specifier = "==3.10.1" },
     { name = "mujoco", specifier = "==3.11.0" },
     { name = "mujoco-warp", specifier = "==3.11.0" },
@@ -3225,14 +3207,34 @@ wheels = [
 name = "warp-lang"
 version = "1.14.0"
 source = { registry = "https://pypi.nvidia.com/" }
+resolution-markers = [
+    "python_full_version >= '3.13' and sys_platform != 'darwin'",
+    "python_full_version == '3.12.*' and sys_platform != 'darwin'",
+    "python_full_version < '3.12' and sys_platform != 'darwin'",
+]
 dependencies = [
     { name = "numpy" },
 ]
 wheels = [
-    { url = "https://pypi.nvidia.com/warp-lang/warp_lang-1.14.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:12656050545cc77bf9b9b155399496c1a6279b5b6c59e407507d6858a2beb4a2" },
     { url = "https://pypi.nvidia.com/warp-lang/warp_lang-1.14.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:70cd127d0e9109417099649fedf9d00f39f1307ccb7a6e9fb87661337868d7de" },
     { url = "https://pypi.nvidia.com/warp-lang/warp_lang-1.14.0-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:f482787e8da9c9ef045601fde99095e16d604fbcc3cbb4a1e0cef0769388b316" },
     { url = "https://pypi.nvidia.com/warp-lang/warp_lang-1.14.0-py3-none-win_amd64.whl", hash = "sha256:936b49ec78237f9760e58cbe9c46ee6f4244aefbd62071c4fa9fd3b313dfa878" },
+]
+
+[[package]]
+name = "warp-lang"
+version = "1.14.0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.13' and sys_platform == 'darwin'",
+    "python_full_version == '3.12.*' and sys_platform == 'darwin'",
+    "python_full_version < '3.12' and sys_platform == 'darwin'",
+]
+dependencies = [
+    { name = "numpy" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/83/0f/28ba3c563a87adb85884fb59f5f281446f99a338c907e2b3f0b9f2f4a76c/warp_lang-1.14.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:12656050545cc77bf9b9b155399496c1a6279b5b6c59e407507d6858a2beb4a2", size = 24755239, upload-time = "2026-06-01T15:15:53.395Z" },
 ]
 
 [[package]]

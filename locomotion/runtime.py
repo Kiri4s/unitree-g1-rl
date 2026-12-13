@@ -72,13 +72,18 @@ def run(cfg: DictConfig):
                 elif isinstance(v, (str, int, float, bool)) or v is None:
                     yield key, str(v)
         mlflow.log_params(dict(flatten(resolved)))
-        mlflow.set_tags({'git_commit': commit(), 'metric_step': 'total environment transitions',
+        run_head = commit()
+        status = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain'], capture_output=True, text=True)
+        dirty = str(bool(status.stdout)).lower() if status.returncode == 0 else 'unknown'
+        # HEAD alone does not identify the executed source when the working tree is dirty.
+        mlflow.set_tags({'git_commit': run_head, 'run_git_commit': run_head, 'run_git_dirty': dirty,
+                         'metric_step': 'total environment transitions',
                          'output_directory': str(directory)})
         import platform
         mlflow.log_params({'runtime.python': platform.python_version(), 'runtime.platform': platform.platform()})
         mlflow.log_params({f'version.{p}': importlib.metadata.version(p) for p in
                            ['torch', 'mujoco', 'stable-baselines3', 'hydra-core', 'mlflow', 'numpy',
-                            'mjlab', 'mujoco-warp', 'warp-lang', 'rsl-rl-lib']})
+                            'mjlab', 'mjviser', 'mujoco-warp', 'warp-lang', 'rsl-rl-lib']})
         try:
             yield directory
         finally:

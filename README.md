@@ -6,7 +6,7 @@ Baseline: сторонняя политика [toolbot-g1-velocity](https://hugg
 
 ## Установка и оценка
 
-Нужны Python 3.11, uv и NVIDIA GPU с рабочей CUDA. Проверено на WSL2 с RTX 5070 Ti Laptop; CPU fallback отсутствует. Команды выполняются из корня проекта.
+Нужны Python 3.11, uv и NVIDIA GPU с рабочей CUDA; CPU fallback отсутствует. Команды выполняются из корня проекта. Исторические запуски на WSL2/RTX 5070 Ti Laptop описаны в [кратком отчёте](docs/baseline.md).
 
 ```bash
 uv sync --locked
@@ -42,6 +42,7 @@ uv run python inference.py --config-name mjlab_inference checkpoint="$CHECKPOINT
 | `mjlab_smoke` | Короткое обучение; default для `train.py` |
 | `mjlab_train` | Длительное обучение, только явный запуск с `--config-name mjlab_train` |
 | `mjlab_inference` | Оценка собственного checkpoint |
+| `legacy_sb3_train`, `legacy_sb3_g1_train`, `legacy_sb3_inference` | Legacy G1/SB3 standing pipeline; отдельный контракт и формат checkpoint, не текущий mjlab baseline |
 
 ## Логи и проверки
 
@@ -50,4 +51,4 @@ uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db --host 127.0.0.1
 uv run python -m unittest discover -s tests -v
 ```
 
-MLflow UI: http://127.0.0.1:5000. Ось `step` — суммарные переходы сред. Метрики: RMSE скорости, survival, return, smoothness и latency. GPU-тесты без CUDA пропускаются. У готовой политики выявлено слабое отслеживание поворота.
+MLflow UI: http://127.0.0.1:5000. Ось `step` — суммарные переходы сред. `mean_episode_return` — средняя сумма наград за эпизод. `cached_obs_actor_latency_p50_ms/p95_ms` — получение кешированного наблюдения и actor с нормализацией, без формирования наблюдений, обновления команды, физики и рендера. GPU-тесты без CUDA пропускаются.

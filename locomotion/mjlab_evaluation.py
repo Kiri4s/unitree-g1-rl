@@ -19,6 +19,7 @@ def end_reason(terminated: bool, truncated: bool, active_terms: list[str]) -> st
 
 
 def metrics_from_rows(rows, episodes, target_deltas, latencies, dt):
+    """Episode returns and cached-observation retrieval + normalized actor call latency."""
     data = np.asarray(rows)
     if not np.isfinite(data).all() or not np.isfinite(latencies).all():
         raise FloatingPointError('Nonfinite evaluation samples; refusing to report metrics')
@@ -26,11 +27,11 @@ def metrics_from_rows(rows, episodes, target_deltas, latencies, dt):
     metrics = {'rmse_vx_m_s': float(error[0]), 'rmse_vy_m_s': float(error[1]),
                'rmse_yaw_rad_s': float(error[2]),
                'survival_rate': float(np.mean([e['survived'] for e in episodes])),
-               'mean_reward': float(np.mean([e['return'] for e in episodes])),
+               'mean_episode_return': float(np.mean([e['return'] for e in episodes])),
                'mean_duration_s': float(np.mean([e['duration_s'] for e in episodes])),
                'completed_episodes': len(episodes), 'valid_transitions': len(rows), 'policy_hz': 1 / dt,
-               'latency_p50_ms': float(np.percentile(latencies, 50)),
-               'latency_p95_ms': float(np.percentile(latencies, 95))}
+               'cached_obs_actor_latency_p50_ms': float(np.percentile(latencies, 50)),
+               'cached_obs_actor_latency_p95_ms': float(np.percentile(latencies, 95))}
     if target_deltas:
         metrics['applied_target_delta_mse_rad2'] = float(np.mean(target_deltas))
     return metrics
@@ -54,7 +55,10 @@ class Evaluator:
         policy = model.get_inference_policy(device=str(env.device))
         if policy.is_recurrent:
             raise ValueError('This verified G1 policy is not recurrent')
-        (directory / 'contract.json').write_text(json.dumps(env.contract, indent=2))
+        (directory / 'contract.json').write_text(json.dumps({**env.contract,
+            'latency_scope': 'cached observation retrieval + actor normalization/forward; '
+                             'excludes command-cache update, observation formation, physics and rendering',
+            'latency_batch_size': 1, 'latency_warmup_calls': self.warmup}, indent=2))
         (directory / 'native_env.yaml').write_text(yaml.dump(asdict(env.cfg), sort_keys=False))
         observation_count = policy.obs_normalizer.count.clone()
         all_rows, all_episodes, all_deltas, all_latency = [], [], [], []
@@ -84,6 +88,7 @@ class Evaluator:
                         if self.video and episode == 0 and count * dt < self.video_seconds:
                             frames.append(raw.render())
                         torch.cuda.synchronize(env.device)
+                        # get_observations() reads the prepared cache; term formation is not timed.
                         start = time.perf_counter()
                         with torch.inference_mode():
                             action = policy(env.get_observations())

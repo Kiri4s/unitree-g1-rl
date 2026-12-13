@@ -23,6 +23,10 @@ class AccountingTests(unittest.TestCase):
         metrics = metrics_from_rows(rows, episodes, [], [.1], .02)
         self.assertEqual(metrics['survival_rate'], 0.)
         self.assertEqual(metrics['rmse_vx_m_s'], 0.)
+        self.assertEqual(metrics['mean_episode_return'], 1.)
+        self.assertNotIn('mean_reward', metrics)
+        self.assertEqual(metrics['cached_obs_actor_latency_p50_ms'], .1)
+        self.assertNotIn('latency_p50_ms', metrics)
         self.assertNotIn('applied_target_delta_mse_rad2', metrics)
         self.assertTrue(end_reason(True, True, ['time_out', 'bad_orientation']).startswith('fall:'))
         self.assertEqual(end_reason(False, True, ['time_out']), 'time_limit')
@@ -30,6 +34,60 @@ class AccountingTests(unittest.TestCase):
 
 @unittest.skipUnless(torch.cuda.is_available(), 'requires real CUDA MuJoCo-Warp physics')
 class NativeG1Tests(unittest.TestCase):
+    def test_command_reaches_actor_after_reset_and_segment_change_without_advancing_buffers(self):
+        from locomotion.mjlab_g1 import set_command
+        with initialize_config_dir(version_base=None, config_dir=str(Path('configs').resolve())):
+            cfg = compose(config_name='mjlab_smoke')
+        cfg.env.num_envs = 1
+        cfg.env.play = True
+        cfg.env.auto_reset = False
+        cfg.env.domain_randomization = 'off'
+        env = instantiate(cfg.env)
+        self.addCleanup(env.close)
+        model = instantiate(cfg.model, env=env)
+        policy = model.get_inference_policy()
+        raw = env.unwrapped
+        seen = []
+
+        def capture_actor_input(module, inputs):
+            # Capture the real native actor input before its normalizer, not the command object.
+            seen.append(inputs[0]['actor'].detach().clone())
+
+        handle = policy.register_forward_pre_hook(capture_actor_input)
+        self.addCleanup(handle.remove)
+
+        def check_command(velocity):
+            before = env.get_observations()['actor'].clone()
+            qpos, qvel = raw.sim.data.qpos.clone(), raw.sim.data.qvel.clone()
+            tick = raw._sim_step_counter
+            # compute_group() advances delay buffers even with update_history=False.
+            # Forbid it and physics entirely while changing the command and calling actor.
+            with patch.object(raw.observation_manager, 'compute_group',
+                              side_effect=AssertionError('observation buffers advanced twice')), \
+                    patch.object(raw.sim, 'step', side_effect=AssertionError('extra physics step')):
+                set_command(env, velocity)
+                with torch.inference_mode():
+                    for _ in range(2):
+                        policy(env.get_observations())
+            expected = torch.tensor([velocity], device=env.device)
+            for actor_input in seen[-2:]:
+                self.assertEqual(tuple(actor_input.shape), (1, 99))
+                # Published actor layout: six non-command terms occupy the first 96 values.
+                torch.testing.assert_close(actor_input[:, 96:99], expected, rtol=0, atol=0)
+                torch.testing.assert_close(actor_input[:, :96], before[:, :96], rtol=0, atol=0)
+            torch.testing.assert_close(env.get_observations()['critic'][:, 96:99], expected, rtol=0, atol=0)
+            torch.testing.assert_close(raw.sim.data.qpos, qpos, rtol=0, atol=0)
+            torch.testing.assert_close(raw.sim.data.qvel, qvel, rtol=0, atol=0)
+            self.assertEqual(raw._sim_step_counter, tick)
+
+        env.reset()
+        check_command([.4, -.2, .1])
+        # One legitimate control tick primes the cache with the preceding segment's command.
+        env.step(torch.zeros((1, 29), device=env.device))
+        check_command([0., 0., .3])
+        env.reset()
+        check_command([0., 0., 0.])
+
     def test_two_env_reset_target_transform_fall_timeout_and_checkpoint(self):
         from locomotion.mjlab_g1 import make_model, MLflowLogger
         with initialize_config_dir(version_base=None, config_dir=str(Path('configs').resolve())):

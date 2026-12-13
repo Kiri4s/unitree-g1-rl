@@ -169,7 +169,7 @@ class Trainer(BaseCallback):
             validation_dir.mkdir(exist_ok=True)
             write_results(validation_dir, result, rows, durations)
             mlflow.log_metrics({'eval/' + k: v for k, v in result.items()}, step=step)
-            score = [result['survival_rate'], result['mean_duration_s'], result['mean_reward']]
+            score = [result['survival_rate'], result['mean_duration_s'], result['mean_episode_return']]
             if score > list(self.best):
                 self.best = score
                 save_checkpoint(self.model, self.directory / 'best', self.best)

@@ -1,4 +1,4 @@
-"""Frozen-normalizer G1 evaluation, valid terminal steps and batch-one latency."""
+"""Legacy SB3 G1 evaluation; batch-one predict latency excludes environment observations."""
 import csv
 import json
 import time
@@ -52,11 +52,11 @@ def evaluate(model, env, episodes, seed, warmup=0, video=False):
             total, length, previous = 0., 0, None
     data = np.array(rows)
     rmse = np.sqrt(np.mean((data[:, 2:5] - data[:, 5:8]) ** 2, axis=0))
-    metrics = {'mean_reward': float(np.mean(returns)), 'mean_duration_s': float(np.mean(durations)),
+    metrics = {'mean_episode_return': float(np.mean(returns)), 'mean_duration_s': float(np.mean(durations)),
                'survival_rate': float(np.mean(survived)), 'rmse_vx_m_s': float(rmse[0]),
                'rmse_vy_m_s': float(rmse[1]), 'rmse_yaw_rad_s': float(rmse[2]),
-               'latency_p50_ms': float(np.percentile(latency, 50)),
-               'latency_p95_ms': float(np.percentile(latency, 95)), 'policy_hz': 1 / dt}
+               'policy_predict_latency_p50_ms': float(np.percentile(latency, 50)),
+               'policy_predict_latency_p95_ms': float(np.percentile(latency, 95)), 'policy_hz': 1 / dt}
     if changes:
         metrics['applied_action_delta_mse'] = float(np.mean(changes))
     return metrics, rows, frames, durations

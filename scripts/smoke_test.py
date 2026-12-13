@@ -1,4 +1,4 @@
-"""Reset and step real G1; the PPO smoke pipeline is train.py's default."""
+"""Legacy SB3 G1 reset/step check; the default train.py uses mjlab instead."""
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -7,7 +7,7 @@ from hydra.utils import instantiate
 import numpy as np
 
 with initialize_config_dir(version_base=None, config_dir=str(Path(__file__).resolve().parents[1] / 'configs')):
-    cfg = compose(config_name='train')
+    cfg = compose(config_name='legacy_sb3_train')
 env = instantiate(cfg.env)
 try:
     obs = env.reset()

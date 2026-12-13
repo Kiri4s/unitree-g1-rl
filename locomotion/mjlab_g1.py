@@ -1,6 +1,7 @@
 """Pinned upstream G1 task and RSL-RL models; project MLflow/checkpoint adapter."""
 from copy import deepcopy
 from dataclasses import asdict
+from math import prod
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import numpy as np
 import torch
 from omegaconf import OmegaConf
 from mjlab.envs import ManagerBasedRlEnv
+from mjlab.envs.mdp.observations import generated_commands
 from mjlab.rl import MjlabOnPolicyRunner, RslRlVecEnvWrapper
 import mjlab.tasks
 from mjlab.tasks.registry import load_env_cfg
@@ -67,14 +69,44 @@ def make_env(task: str, num_envs: int, seed: int, device: str, play: bool,
 
 
 def set_command(env, velocity) -> None:
-    """Set body-frame command before actor observation; prevent native random resampling."""
-    cmd = env.unwrapped.command_manager.get_term('twist')
+    """Set a body-frame command and patch its cached observation, without advancing time."""
+    raw = env.unwrapped
+    manager = raw.observation_manager
+    # Pinned mjlab caches compute() results here. Invalidating/recomputing that
+    # cache would also resample noise and append to other terms' delay buffers.
+    cache = manager._obs_buffer
+    if cache is None:
+        raise RuntimeError('reset/step must populate observations before setting a command')
+    command_views = []
+    for group, names in manager.active_terms.items():
+        if 'command' not in names:
+            continue
+        cfg = manager.get_term_cfg(group, 'command')
+        group_cfg = manager.cfg[group]
+        if (cfg.func is not generated_commands or cfg.params != {'command_name': 'twist'}
+                or cfg.noise is not None or cfg.clip is not None or cfg.scale is not None
+                or cfg.history_length or cfg.delay_min_lag or cfg.delay_max_lag
+                or not group_cfg.concatenate_terms or group_cfg.concatenate_dim != -1):
+            raise ValueError('Command cache patch requires the native stateless, unscaled G1 command term')
+        index = names.index('command')
+        dims = manager.group_obs_term_dim[group]
+        if tuple(dims[index]) != (3,) or cache[group].ndim != 2:
+            raise ValueError('Expected a three-component command in a flat observation group')
+        start = sum(prod(shape) for shape in dims[:index])
+        command_views.append(cache[group][:, start:start + 3])
+    if not command_views:
+        raise ValueError('No cached command observation found')
+    cmd = raw.command_manager.get_term('twist')
     for name in ['is_heading_env', 'is_standing_env', 'is_world_env', 'is_forward_env']:
         getattr(cmd, name).fill_(False)
     cmd.time_left.fill_(1e9)
     cmd.vel_command_b[:] = torch.as_tensor(velocity, device=env.device)
     # _update_command otherwise derives heading targets when heading_command=True.
     cmd.cfg.heading_command = False
+    # raw.obs_buf and TensorDicts returned by the wrapper share these tensors.
+    # Only this stateless term changes; all history/delay state remains untouched.
+    for view in command_views:
+        view.copy_(cmd.command)
 
 
 def safe_load(checkpoint: str, device: str) -> dict:

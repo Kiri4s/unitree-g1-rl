@@ -17,6 +17,7 @@ import mjlab.tasks
 from mjlab.tasks.registry import load_env_cfg
 from locomotion.mjlab_contract import TASK, FRAMEWORK_REVISION, CHECKPOINT_SHA256, validate_published_env
 from locomotion.runtime import path, sha256
+from locomotion.delays import validate_actor_layout
 
 
 def make_env(task: str, num_envs: int, seed: int, device: str, play: bool,
@@ -49,11 +50,13 @@ def make_env(task: str, num_envs: int, seed: int, device: str, play: bool,
         env = RslRlVecEnvWrapper(raw)
         if env.num_actions != 29:
             raise ValueError('Expected the full 29-DoF G1')
+        actor_layout = validate_actor_layout(raw.observation_manager)
         env.contract = {**contract, 'framework_revision': FRAMEWORK_REVISION,
                         'auto_reset': auto_reset, 'domain_randomization': domain_randomization,
                         'physics_dt': raw.physics_dt, 'policy_dt': raw.step_dt,
                         'quaternion': 'wxyz', 'velocity_frame': 'root/pelvis body',
                         'actor_observations': list(raw.cfg.observations['actor'].terms),
+                        'actor_term_slices': {name: [block.start, block.stop] for name, block in actor_layout.items()},
                         'joint_order': list(raw.action_manager.get_term('joint_pos').target_names),
                         'actuator_order': list(raw.scene['robot'].actuator_names),
                         'actuator_to_policy_index': [raw.action_manager.get_term('joint_pos').target_names.index(n)
@@ -66,6 +69,24 @@ def make_env(task: str, num_envs: int, seed: int, device: str, play: bool,
     except BaseException:
         raw.close()
         raise
+
+
+def initial_state_snapshot(env, filename: Path) -> dict:
+    """Save realized startup DR and reset state; compare bytes rather than seed labels."""
+    raw, robot = env.unwrapped, env.unwrapped.scene['robot']
+    tensors = {'qpos': raw.sim.data.qpos, 'qvel': raw.sim.data.qvel,
+               'encoder_bias': robot.data.encoder_bias,
+               'actor': env.get_observations()['actor']}
+    for name in sorted(raw.sim.expanded_fields | {'geom_friction', 'body_ipos'}):
+        tensors['model.' + name] = getattr(raw.sim.model, name)
+    arrays = {name: value.detach().cpu().numpy().copy() for name, value in tensors.items()}
+    np.savez_compressed(filename, **arrays)
+    # Hash individual array content: ZIP archive timestamps are not reproducible.
+    import hashlib
+    hashes = {name: hashlib.sha256(str((value.shape, value.dtype)).encode() + value.tobytes()).hexdigest()
+              for name, value in arrays.items()}
+    return {'sha256_by_field': hashes,
+            'scope': 'qpos, qvel, initial actor cache, encoder bias, all expanded model fields, friction, COM'}
 
 
 def set_command(env, velocity) -> None:

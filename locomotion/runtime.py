@@ -5,6 +5,8 @@ import os
 import random
 import subprocess
 import hashlib
+import json
+import shutil
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -37,6 +39,32 @@ def seed_all(seed: int, threads: int) -> None:
 def commit(directory: Path = ROOT) -> str:
     result = subprocess.run(['git', '-C', str(directory), 'rev-parse', 'HEAD'], capture_output=True, text=True)
     return result.stdout.strip() if result.returncode == 0 else 'unavailable'
+
+
+def save_sources(directory: Path, head: str, dirty: str) -> None:
+    """Snapshot only project sources/configuration; never copy weights or arbitrary data."""
+    roots = ['locomotion', 'envs', 'scripts', 'tests', 'configs', 'docs',
+             'train.py', 'inference.py', 'delay_study.py', 'pyproject.toml', 'uv.lock',
+             'README.md', 'AGENTS.md', '.gitignore']
+    result = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-z', '--cached', '--others',
+                             '--exclude-standard', '--', *roots], capture_output=True, check=True)
+    destination = directory / 'sources'
+    hashes = {}
+    for name in sorted(set(result.stdout.decode().split('\0')) - {''}):
+        source = ROOT / name
+        if ((source.suffix not in {'.py', '.yaml', '.md', '.toml', '.lock'} and name != '.gitignore')
+                or not source.is_file() or source.is_symlink()):
+            continue
+        target = destination / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        hashes[name] = sha256(source)
+    diff = subprocess.run(['git', '-C', str(ROOT), 'diff', 'HEAD', '--', *roots],
+                          capture_output=True, check=True)
+    (directory / 'source.diff').write_bytes(diff.stdout)
+    (directory / 'source_manifest.json').write_text(json.dumps(
+        {'git_commit': head, 'dirty': dirty, 'sha256': hashes,
+         'scope': roots, 'restore': 'checkout commit, apply source.diff, overlay sources/'}, indent=2))
 
 
 @contextmanager
@@ -75,6 +103,7 @@ def run(cfg: DictConfig):
         run_head = commit()
         status = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain'], capture_output=True, text=True)
         dirty = str(bool(status.stdout)).lower() if status.returncode == 0 else 'unknown'
+        save_sources(directory, run_head, dirty)
         # HEAD alone does not identify the executed source when the working tree is dirty.
         mlflow.set_tags({'git_commit': run_head, 'run_git_commit': run_head, 'run_git_dirty': dirty,
                          'metric_step': 'total environment transitions',
@@ -91,7 +120,7 @@ def run(cfg: DictConfig):
             mlflow.log_artifacts(str(directory))
 
 
-def bootstrap(cfg: DictConfig, training: bool) -> None:
+def bootstrap(cfg: DictConfig, training: bool) -> Path:
     from hydra.utils import instantiate
     # Headless rendering backend must be selected before importing the simulator adapter.
     if cfg.headless and os.name == 'posix':
@@ -115,6 +144,7 @@ def bootstrap(cfg: DictConfig, training: bool) -> None:
             else:
                 evaluator = instantiate(cfg.evaluator, _recursive_=False)
                 evaluator(model, env, directory)
+        return directory
     finally:
         if env is not None:
             env.close()
